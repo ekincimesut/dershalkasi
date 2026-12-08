@@ -1,10 +1,35 @@
 (() => {
-  const runs = new Map();
+  const shortRoundSize = 10;
   const letters = ["A", "B", "C", "D"];
   const quizUrl = lesson => "#quizler/" + encodeURIComponent(lesson.id);
   const lessonUrl = lesson => "#ders/" + encodeURIComponent(lesson.id);
   const sourceUrl = (lesson, question) =>
     lessonUrl(lesson) + "/" + encodeURIComponent(lesson.editions[0].id) + "/" + question.slide;
+
+  function shuffled(items) {
+    const result = items.slice();
+    for (let index = result.length - 1; index > 0; index--) {
+      const other = Math.floor(Math.random() * (index + 1));
+      [result[index], result[other]] = [result[other], result[index]];
+    }
+    return result;
+  }
+
+  function makeRound(bank, count) {
+    const questions = shuffled(bank).slice(0, count).map(question => {
+      const order = shuffled(question.options.map((_, index) => index));
+      return {
+        ...question,
+        options: order.map(index => question.options[index]),
+        answer: order.indexOf(question.answer)
+      };
+    });
+    return { questions, index: 0, answers: [], finished: false };
+  }
+
+  function sourceLink(url, label) {
+    return `<a class="quiz-source" href="${url}" target="_blank" rel="noopener">${label}<span class="sr-only"> (yeni sekme)</span></a>`;
+  }
 
   function breadcrumb(lesson) {
     return `<nav class="quiz-trail" aria-label="Gezinme yolu">
@@ -21,33 +46,51 @@
       ${breadcrumb()}
       <header class="quiz-heading">
         <h1>Istılah ve lügat quizleri</h1>
-        <p>Bir ders seç. Her cevaptan sonra kısa bir açıklama ve ilgili slayt bağlantısını göreceksin.</p>
+        <p>Bir ders seç. Kısa turda kendini dene veya bütün lügat ve ıstılah sorularını çöz.</p>
         ${missing ? '<p role="status">Aradığın quiz bulunamadı. Aşağıdan bir ders seçebilirsin.</p>' : ''}
       </header>
       <div class="quiz-groups">
         ${groups.map(group => `<section class="quiz-group">
           <h2>${escapeHtml(group)}</h2>
           <div class="quiz-card-grid">
-            ${available.filter(lesson => lesson.group === group).map(lesson => {
-              const run = runs.get(lesson.id);
-              const action = run ? (run.finished ? "Sonucu gör" : "Devam et") : "Quizi çöz";
-              return `<a class="quiz-card" href="${quizUrl(lesson)}">
+            ${available.filter(lesson => lesson.group === group).map(lesson =>
+              `<a class="quiz-card" href="${quizUrl(lesson)}">
                 <strong>${escapeHtml(lesson.title)}</strong>
-                <span class="quiz-card-count">${window.lessonQuizzes[lesson.id].length} soru</span>
-                <span class="quiz-card-action">${action}</span>
-              </a>`;
-            }).join("")}
+                <span class="quiz-card-count">${window.lessonQuizzes[lesson.id].length} soruluk havuz</span>
+                <span class="quiz-card-action">Quizi aç</span>
+              </a>`
+            ).join("")}
           </div>
         </section>`).join("")}
       </div>
     </section>`;
   }
 
-  function renderRun(main, lesson, questions, run, escapeHtml) {
+  function renderStart(main, lesson, bank, escapeHtml) {
+    main.innerHTML = `<section class="quiz-page">
+      ${breadcrumb(lesson)}
+      <div class="quiz-shell">
+        <header class="quiz-heading">
+          <h1>${escapeHtml(lesson.title)}</h1>
+          <p>Her turda soru ve seçenek sırası karışır. Her cevaptan sonra açıklamayı ve kaynak slaytı görebilirsin.</p>
+        </header>
+        <section class="quiz-panel" aria-labelledby="quiz-start-title">
+          <h2 id="quiz-start-title">Kaç soru çözmek istersin?</h2>
+          <div class="quiz-actions">
+            ${bank.length > shortRoundSize ? `<button class="quiz-button" type="button" data-quiz-start="${shortRoundSize}">Kısa tur · ${shortRoundSize} soru</button>` : ""}
+            <button class="quiz-button${bank.length > shortRoundSize ? " secondary" : ""}" type="button" data-quiz-start="${bank.length}">Tüm sorular · ${bank.length} soru</button>
+          </div>
+        </section>
+      </div>
+    </section>`;
+  }
+
+  function renderRun(main, lesson, run, escapeHtml) {
+    const { questions } = run;
     const current = questions[run.index];
     const heading = `<header class="quiz-heading">
       <h1>${escapeHtml(lesson.title)}</h1>
-      <a class="quiz-source" href="${lessonUrl(lesson)}">Ders sunumunu aç</a>
+      ${sourceLink(lessonUrl(lesson), "Ders sunumunu aç")}
     </header>`;
     let body;
 
@@ -63,11 +106,11 @@
             ${run.answers[index] !== question.answer ? '<p><strong>Senin cevabın</strong> · ' + escapeHtml(question.options[run.answers[index]]) + '</p>' : ''}
             <p><strong>Doğru cevap</strong> · ${escapeHtml(question.options[question.answer])}</p>
             <p>${escapeHtml(question.explanation)}</p>
-            <a class="quiz-source" href="${sourceUrl(lesson, question)}">${question.slide}. slaytı aç</a>
+            ${sourceLink(sourceUrl(lesson, question), question.slide + ". slaytı aç")}
           </li>`).join("")}</ol>
         </details>
         <div class="quiz-actions">
-          <button class="quiz-button" type="button" data-quiz-restart>Tekrar çöz</button>
+          <button class="quiz-button" type="button" data-quiz-restart>Yeni tur çöz</button>
           <a class="quiz-button secondary" href="#quizler">Diğer quizler</a>
         </div>
       </div>`;
@@ -97,7 +140,7 @@
           <strong>${correct ? "Doğru cevap" : "Yanlış cevap"}</strong>
           ${correct ? "" : '<p><strong>Doğru seçenek</strong> · ' + escapeHtml(current.options[current.answer]) + '</p>'}
           <p>${escapeHtml(current.explanation)}</p>
-          <a class="quiz-source" href="${sourceUrl(lesson, current)}">Kaynak · ${current.slide}. slayt</a>
+          ${sourceLink(sourceUrl(lesson, current), "Kaynak · " + current.slide + ". slayt")}
         </div>` : ""}
         <div class="quiz-actions">
           ${answered
@@ -120,13 +163,12 @@
       return;
     }
 
-    const questions = window.lessonQuizzes[lesson.id];
-    if (!runs.has(lesson.id)) runs.set(lesson.id, { index: 0, answers: [], finished: false });
-    const run = runs.get(lesson.id);
+    const bank = window.lessonQuizzes[lesson.id];
+    let run;
     document.title = lesson.title + " · Quizler · Ders Halkası";
 
     function redraw(focusTarget) {
-      renderRun(main, lesson, questions, run, escapeHtml);
+      renderRun(main, lesson, run, escapeHtml);
       if (focusTarget) main.querySelector(focusTarget)?.focus();
       const form = main.querySelector("form");
       form?.addEventListener("submit", event => {
@@ -138,7 +180,7 @@
         redraw(".quiz-feedback");
       });
       main.querySelector("[data-quiz-next]")?.addEventListener("click", () => {
-        if (run.index + 1 < questions.length) {
+        if (run.index + 1 < run.questions.length) {
           run.index++;
           redraw("#quiz-question");
         } else {
@@ -147,13 +189,18 @@
         }
       });
       main.querySelector("[data-quiz-restart]")?.addEventListener("click", () => {
-        run.index = 0;
-        run.answers = [];
-        run.finished = false;
+        run = makeRound(bank, run.questions.length);
         redraw("#quiz-question");
       });
     }
 
-    redraw();
+    renderStart(main, lesson, bank, escapeHtml);
+    main.querySelectorAll("[data-quiz-start]").forEach(button => {
+      button.addEventListener("click", () => {
+        run = makeRound(bank, Number(button.dataset.quizStart));
+        redraw("#quiz-question");
+      });
+    });
   };
 })();
+
