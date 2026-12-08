@@ -30,7 +30,7 @@ let readerOrigin = "benim-sunumlarim";
 const series = [
   {
     id: "benim-sunumlarim",
-    title: "Benim Sunumlarım",
+    title: "Usûl Dersleri",
     description: "Kur’an usûlü, Fâtiha ve hadis dersleri için hazırladığım slaytlar ve konuşma notlarım.",
     image: "./assets/cover-1.webp",
     action: "Sunumları aç"
@@ -156,20 +156,21 @@ function updateList() {
     const emptySaved = onlySaved && !saved.size;
     html = `<div class="empty"><h2>${emptySaved ? 'Henüz ders kaydetmedin' : 'Ders bulunamadı'}</h2>
       <p>${emptySaved ? 'Bir sunumu buraya eklemek için kaydetme simgesine dokun.' : 'Başka bir ders adıyla aramayı deneyebilirsin.'}</p>
-      ${emptySaved ? '<a href="#benim-sunumlarim">Benim Sunumlarım</a>' : ''}</div>`;
+      ${emptySaved ? '<a href="#benim-sunumlarim">Usûl Dersleri</a>' : ''}</div>`;
   }
   main.querySelector("#course-list").innerHTML = html;
   main.querySelector("#result-count").textContent = found.filter(lesson => !lesson.upcoming).length + " sunum";
 }
 function collection() {
   const onlySaved = page === "kaydedilenler";
-  const title = onlySaved ? "Kaydettiklerim" : "Benim Sunumlarım";
+  const title = onlySaved ? "Kaydettiklerim" : "Usûl Dersleri";
   document.title = title+" · Ders Halkası";
   const expanded = !window.matchMedia?.("(max-width: 760px)").matches;
   main.innerHTML = `<section class="course-catalog">
     <nav class="course-trail" aria-label="Gezinme yolu"><a href="#kitaplik">Kitaplık</a><span aria-hidden="true">/</span><span aria-current="page">${title}</span></nav>
     <header class="${onlySaved ? 'saved-header' : 'course-banner'}"><div><h1>${title}</h1>
-      <p>${onlySaved ? 'Bu tarayıcıda kaydettiğin ders sunumları.' : catalog.length+' sunum · '+groups.length+' ders grubu'}</p></div>
+      <p>${onlySaved ? 'Bu tarayıcıda kaydettiğin ders sunumları.' : catalog.length+' sunum · '+groups.length+' ders grubu'}</p>
+      ${onlySaved ? '' : '<a class="catalog-quiz-link" href="#quizler">Kur’an usûlü quizleri</a>'}</div>
     </header>
     <div class="catalog-layout${onlySaved ? ' catalog-saved' : ''}">
       ${onlySaved ? '' : `<aside><details class="catalog-filters" ${expanded ? 'open' : ''}><summary>Ders grupları</summary>
@@ -193,7 +194,7 @@ function notFound(lesson) {
   const title = lesson ? lesson.title + " sunumu henüz eklenmedi" : "Ders bulunamadı";
   document.title = title + " · Ders Halkası";
   main.innerHTML = `<section class="course-catalog">
-    <nav class="course-trail" aria-label="Gezinme yolu"><a href="#kitaplik">Kitaplık</a><span aria-hidden="true">/</span><a href="#benim-sunumlarim">Benim Sunumlarım</a></nav>
+    <nav class="course-trail" aria-label="Gezinme yolu"><a href="#kitaplik">Kitaplık</a><span aria-hidden="true">/</span><a href="#benim-sunumlarim">Usûl Dersleri</a></nav>
     <div class="empty not-found"><h1>${escapeHtml(title)}</h1>
       <p>${lesson ? 'Sunum hazır olduğunda bu bağlantıdan açılacak.' : 'Bu bağlantıdaki ders kaldırılmış ya da adresi değişmiş olabilir.'}</p>
       <a href="#benim-sunumlarim">Tüm sunumlara göz at</a></div>
@@ -223,7 +224,7 @@ function reader() {
       <select id="edition-choice">${selected.editions.map(item=>`<option value="${escapeHtml(item.id)}" ${item===edition ? 'selected' : ''}>${escapeHtml(item.label)}</option>`).join("")}</select>
     </label>` : "";
   main.innerHTML = `<section class="reader">
-    <nav class="course-trail" aria-label="Gezinme yolu"><a href="#kitaplik">Kitaplık</a><span aria-hidden="true">/</span><a href="#${readerOrigin}">${readerOrigin==='kaydedilenler' ? 'Kaydettiklerim' : 'Benim Sunumlarım'}</a></nav>
+    <nav class="course-trail" aria-label="Gezinme yolu"><a href="#kitaplik">Kitaplık</a><span aria-hidden="true">/</span><a href="#${readerOrigin}">${readerOrigin==='kaydedilenler' ? 'Kaydettiklerim' : 'Usûl Dersleri'}</a></nav>
     <div class="archive-reader">
       <aside class="lesson-outline"><details class="outline-container" ${expanded ? 'open' : ''}><summary>Ders içeriği</summary>
         <label class="course-search">${icon("search")}<input type="search" id="outline-search" aria-label="Ders içeriğinde ara" placeholder="Ders içeriğinde ara…" autocomplete="off"></label>
@@ -240,6 +241,7 @@ function reader() {
         <div id="lesson-panel"></div>
         <div class="source-links">${fileLink(edition.source,"PowerPoint’i indir",true)}
           ${fileLink(edition.notesPdf,"Konuşma metni (PDF)")}${fileLink(edition.pdf,"Slaytlar (PDF)")}</div>
+        ${window.lessonQuizzes[selected.id] ? '<a class="lesson-quiz-link" href="#quizler/'+encodeURIComponent(selected.id)+'">Bu dersin quizini çöz</a>' : ''}
       </div>
     </div>
   </section>`;
@@ -375,6 +377,9 @@ function route() {
   } else if (section==="irsad-ekseni") {
     page=section;
     window.renderWeekly(main,location.hash.slice(1).split("/"));
+  } else if (section==="quizler") {
+    page=section;
+    window.renderQuiz(main, catalog, id, escapeHtml);
   } else if(section==="benim-sunumlarim" || section==="kaydedilenler") {
     page=section;
     query="";
@@ -388,3 +393,4 @@ function route() {
 }
 window.addEventListener("hashchange",route);
 route();
+
